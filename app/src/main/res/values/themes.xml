@@ -42,7 +42,7 @@
         <item name="cornerRadius">16dp</item>
     </style>
 
-    <style name="Torres.Text.Section">
+    <style name="Torres.Text.Section" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">28dp</item>
@@ -52,7 +52,7 @@
         <item name="android:textColor">@color/accent_blue</item>
     </style>
 
-    <style name="Torres.Text.Label">
+    <style name="Torres.Text.Label" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">14dp</item>
@@ -61,7 +61,7 @@
         <item name="android:textColor">@color/text_secondary</item>
     </style>
 
-    <style name="Torres.EditText">
+    <style name="Torres.EditText" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">54dp</item>
@@ -76,7 +76,7 @@
         <item name="android:singleLine">true</item>
     </style>
 
-    <style name="Torres.Switch">
+    <style name="Torres.Switch" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">10dp</item>
