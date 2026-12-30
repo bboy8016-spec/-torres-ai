@@ -26,6 +26,7 @@ class VoskWakeWordDetector(
     private val onError: (String) -> Unit
 ) : WakeWordDetector, RecognitionListener {
 
+    private val appContext: Context = context.applicationContext
     private val handler = Handler(Looper.getMainLooper())
     private var model: Model? = null
     private var recognizer: Recognizer? = null
@@ -54,7 +55,7 @@ class VoskWakeWordDetector(
         loading = true
         Thread {
             try {
-                val dir = findModelDir(context)
+                val dir = findModelDir(appContext)
                     ?: throw IllegalStateException("Vosk 한국어 모델(vosk-model-small-ko-0.22) 폴더를 찾을 수 없습니다.")
                 val loaded = Model(dir.absolutePath)
                 handler.post {
