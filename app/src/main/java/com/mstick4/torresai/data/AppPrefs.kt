@@ -82,6 +82,24 @@ class AppPrefs private constructor(context: Context) {
         get() = prefs.getBoolean(KEY_LOCAL_TTS, true)
         set(value) = prefs.edit().putBoolean(KEY_LOCAL_TTS, value).apply()
 
+    /** 답변 목소리 엔진: gemini(Gemini AI TTS, 기본) / android(Android 기본 TTS) */
+    var ttsEngine: String
+        get() = prefs.getString(KEY_TTS_ENGINE, TTS_ENGINE_GEMINI)?.ifBlank { TTS_ENGINE_GEMINI }
+            ?: TTS_ENGINE_GEMINI
+        set(value) = prefs.edit()
+            .putString(KEY_TTS_ENGINE, if (value == TTS_ENGINE_ANDROID) TTS_ENGINE_ANDROID else TTS_ENGINE_GEMINI)
+            .apply()
+
+    /** Gemini TTS 사전 설정 목소리 이름(예: Zephyr). 허용 목록 밖의 값은 기본값으로 대체 */
+    var geminiVoice: String
+        get() {
+            val saved = prefs.getString(KEY_GEMINI_VOICE, DEFAULT_GEMINI_VOICE) ?: DEFAULT_GEMINI_VOICE
+            return if (GEMINI_VOICE_IDS.contains(saved)) saved else DEFAULT_GEMINI_VOICE
+        }
+        set(value) = prefs.edit()
+            .putString(KEY_GEMINI_VOICE, if (GEMINI_VOICE_IDS.contains(value)) value else DEFAULT_GEMINI_VOICE)
+            .apply()
+
     /** 기본 내비 앱: tmap(티맵) / kakao(카카오내비) / naver(네이버지도) */
     var defaultNavApp: String
         get() = prefs.getString(KEY_DEFAULT_NAV, NAV_TMAP)?.ifBlank { NAV_TMAP } ?: NAV_TMAP
@@ -94,7 +112,8 @@ class AppPrefs private constructor(context: Context) {
 
         const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
         const val DEFAULT_WAKE_WORD = "토레스"
-        const val DEFAULT_WAKE_ALIASES = "토레스, 또레스, 토레쓰"
+        // 한국어 받아쓰기에서 흔히 잘못 들리는 표현까지 기본 별칭에 포함
+        const val DEFAULT_WAKE_ALIASES = "토레스, 또레스, 토레쓰, 툴레스, 토래스, 도레스, 포레스, 토레수"
 
         const val ENGINE_VOSK = "vosk"
         const val ENGINE_SPEECH = "speech"
@@ -103,6 +122,13 @@ class AppPrefs private constructor(context: Context) {
         const val NAV_TMAP = "tmap"
         const val NAV_KAKAO = "kakao"
         const val NAV_NAVER = "naver"
+
+        const val TTS_ENGINE_GEMINI = "gemini"
+        const val TTS_ENGINE_ANDROID = "android"
+
+        /** Gemini 3.8 TTS 사전 설정 목소리(여성 위주). 첫 항목이 기본값(밝고 맑은 톤) */
+        val GEMINI_VOICE_IDS = listOf("Zephyr", "Leda", "Kore", "Aoede", "Autonoe")
+        const val DEFAULT_GEMINI_VOICE = "Zephyr"
 
         private const val KEY_GROQ = "groq_api_key"
         private const val KEY_GEMINI = "gemini_api_key"
@@ -118,6 +144,8 @@ class AppPrefs private constructor(context: Context) {
         private const val KEY_AUTO_START = "auto_start"
         private const val KEY_LOCAL_TTS = "local_tts"
         private const val KEY_DEFAULT_NAV = "default_nav_app"
+        private const val KEY_TTS_ENGINE = "tts_engine"
+        private const val KEY_GEMINI_VOICE = "gemini_voice"
 
         @Volatile
         private var instance: AppPrefs? = null

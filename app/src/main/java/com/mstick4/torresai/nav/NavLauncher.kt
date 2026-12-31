@@ -39,7 +39,7 @@ object NavLauncher {
     private const val PKG_TMAP_LEGACY = "com.skt.skaf.l001mtm091"
     private const val PKG_KAKAO = "com.locnall.KimGiSa"
     private const val PKG_NAVER = "com.nhn.android.nmap"
-    private const val APP_NAME = "com.mstick4.torresai"
+    private const val APP_NAME = "com.mstick4.torresai2"
 
     data class NavResult(val launched: Boolean, val message: String)
 
@@ -84,7 +84,7 @@ object NavLauncher {
 
         val primary = queryIntent(app, q)
         if (primary != null && launchIntent(context, primary)) {
-            return NavResult(true, " ${appLabel}에서 '$q'을(를) 검색했습니다. 결과에서 목적지를 눌러 길안내를 시작하세요.")
+            return NavResult(true, "${appLabel}에서 '$q'을(를) 검색했습니다. 결과에서 목적지를 눌러 길안내를 시작하세요.")
         }
 
         if (app == APP_KAKAO) {
@@ -128,7 +128,7 @@ object NavLauncher {
         val appLabel = labelOf(app)
         val primary = coordsIntent(app, name, lat, lon)
         if (primary != null && launchIntent(context, primary)) {
-            return NavResult(true, " ${appLabel}로 '$name' 경로 안내를 실행했습니다.")
+            return NavResult(true, "${appLabel}로 '$name' 경로 안내를 실행했습니다.")
         }
         val geoUri = Uri.parse("geo:$lat,$lon?q=${Uri.encode("$lat,$lon($name)")}")
         if (launchIntent(context, Intent(Intent.ACTION_VIEW, geoUri))) {

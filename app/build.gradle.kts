@@ -8,11 +8,14 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.mstick4.torresai"
+        // v2: 새 패키지 ID로 Android가 v1과 완전히 다른 앱으로 인식하게 합니다.
+        // (v1 삭제 후 재설치가 막히던 서명/잔여 상태 충돌을 피하기 위함)
+        // namespace는 v1과 동일하게 두어 코드의 import 경로를 그대로 유지합니다.
+        applicationId = "com.mstick4.torresai2"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
     }
 
     buildTypes {

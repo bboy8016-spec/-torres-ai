@@ -16,7 +16,7 @@ import java.io.File
 /**
  * Vosk 오프라인 연속 깨우기 단어 감지기.
  * 한국어 소형 모델(vosk-model-small-ko-0.22)을 기기에 배치하면 완전 오프라인으로 동작합니다.
- * 모델 위치: /Android/data/com.mstick4.torresai/files/vosk-model-small-ko-0.22/
+ * 모델 위치: /Android/data/com.mstick4.torresai2/files/vosk-model-small-ko-0.22/
  *          또는 앱 내부 filesDir/vosk-model-small-ko-0.22/
  */
 class VoskWakeWordDetector(

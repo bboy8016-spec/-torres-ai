@@ -100,8 +100,15 @@ class MainActivity : AppCompatActivity() {
         val groqState = if (prefs.groqApiKey.isBlank()) "미설정" else "설정됨"
         val geminiState = if (prefs.geminiApiKey.isBlank()) "미설정" else "설정됨"
         val navLabel = com.mstick4.torresai.nav.NavLauncher.labelOf(prefs.defaultNavApp)
+        val ttsSummary = if (prefs.ttsEngine == AppPrefs.TTS_ENGINE_ANDROID) {
+            "Android 기본 TTS"
+        } else if (prefs.geminiApiKey.isBlank()) {
+            "Gemini ${prefs.geminiVoice} (키 없음 → Android 대체)"
+        } else {
+            "Gemini ${prefs.geminiVoice}"
+        }
         binding.tvKeySummary.text =
-            "Groq 키: $groqState · Gemini 키: $geminiState · 모델: ${prefs.geminiModel} · 기본 내비: $navLabel"
+            "Groq 키: $groqState · Gemini 키: $geminiState · 모델: ${prefs.geminiModel} · 목소리: $ttsSummary · 기본 내비: $navLabel"
 
         binding.tvPermSummary.text = buildPermissionSummary()
         binding.tvPauseSummary.text = if (prefs.paused) "호출 대기: 일시정지됨 (설정에서 재개)" else "호출 대기: 켜짐"

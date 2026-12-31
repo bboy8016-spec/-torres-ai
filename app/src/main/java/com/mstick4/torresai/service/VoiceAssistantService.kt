@@ -77,7 +77,7 @@ class VoiceAssistantService : Service() {
         prefs = AppPrefs.get(this)
         executor = ActionExecutor(this)
         createChannel()
-        tts = TtsSpeaker(context = this, onDone = { onTtsFinished() })
+        tts = TtsSpeaker(context = this, prefs = prefs, onDone = { onTtsFinished() })
         overlay = OverlayController(
             context = this,
             onTap = { triggerListening() },
@@ -305,21 +305,37 @@ class VoiceAssistantService : Service() {
             return
         }
 
+        val hadWakeDetector = wakeDetector != null
         wakeDetector?.pause()
-        delay(250)
+        // M-Stick 4에서 SpeechRecognizer/Vosk가 마이크 하드웨어를 완전히 놓을 때까지 600ms 대기
+        // (버튼 전용 모드처럼 깨우기 감지기가 없을 때는 짧게만 대기)
+        delay(if (hadWakeDetector) MIC_RELEASE_DELAY_MS else LISTEN_PRE_DELAY_MS)
         setState(AssistantState.LISTENING)
         playPromptBeep()
+        // 삐 소리가 끝난 뒤 200ms 더 기다려, 삐 소리가 말소리로 오인되지 않게 함
+        delay(BEEP_TONE_MS + BEEP_SETTLE_MS)
 
-        val wav = withContext(Dispatchers.IO) {
-            WavAudioRecorder.recordUtterance(
-                context = this@VoiceAssistantService,
-                sensitivity = prefs.sensitivity,
-                silenceTimeoutMs = prefs.silenceTimeoutMs
-            )
+        val firstResult = recordOnce()
+        val recordResult: WavAudioRecorder.RecordResult = if (firstResult is WavAudioRecorder.RecordResult.Failure) {
+            // 마이크가 아직 다른 앱에 점유돼 있는 경우에만 1회 재시도 (진짜 무음일 때는 재시도하지 않음)
+            Log.w(TAG, "마이크 녹음 실패 → 350ms 뒤 1회 재시도: ${firstResult.reason}")
+            delay(RECORD_RETRY_DELAY_MS)
+            if (prefs.paused) return
+            recordOnce()
+        } else {
+            firstResult
         }
-        if (wav == null) {
-            speakOrFinish("다시 한 번 말씀해 주세요.")
-            return
+        val wav: ByteArray = when (recordResult) {
+            is WavAudioRecorder.RecordResult.Audio -> recordResult.wav
+            is WavAudioRecorder.RecordResult.Silence -> {
+                speakOrFinish("다시 한 번 말씀해 주세요.")
+                return
+            }
+            is WavAudioRecorder.RecordResult.Failure -> {
+                Log.w(TAG, "마이크 녹음 실패(재시도 후): ${recordResult.reason}")
+                speakOrFinish("마이크를 잡지 못했어요. 잠시 후 다시 불러 주세요.")
+                return
+            }
         }
 
         setState(AssistantState.THINKING)
@@ -385,6 +401,14 @@ class VoiceAssistantService : Service() {
         if (reply.isNotBlank()) speakOrFinish(reply) else finishTurn()
     }
 
+    private suspend fun recordOnce(): WavAudioRecorder.RecordResult = withContext(Dispatchers.IO) {
+        WavAudioRecorder.recordUtterance(
+            context = this@VoiceAssistantService,
+            sensitivity = prefs.sensitivity,
+            silenceTimeoutMs = prefs.silenceTimeoutMs
+        )
+    }
+
     private fun transcribe(wav: ByteArray): String {
         val groqKey = prefs.groqApiKey
         if (groqKey.isNotBlank()) {
@@ -428,7 +452,10 @@ class VoiceAssistantService : Service() {
             if (_state.value == AssistantState.SPEAKING) finishTurn()
         }
         speakingWatchdog = runnable
-        val timeout = (2500L + text.length * 220L).coerceAtMost(20_000L)
+        // Gemini TTS는 네트워크 왕복(최대 연결 5초 + 응답 10초)이 있으므로 감시 시간을 넓게 잡음
+        val geminiTts = prefs.ttsEngine == AppPrefs.TTS_ENGINE_GEMINI && prefs.geminiApiKey.isNotBlank()
+        val baseTimeoutMs = if (geminiTts) 9_000L else 2_500L
+        val timeout = (baseTimeoutMs + text.length * 220L).coerceAtMost(30_000L)
         mainHandler.postDelayed(runnable, timeout)
     }
 
@@ -508,6 +535,12 @@ class VoiceAssistantService : Service() {
         const val ACTION_RESUME = "com.mstick4.torresai.action.RESUME"
         const val ACTION_LISTEN = "com.mstick4.torresai.action.LISTEN"
         const val ACTION_RELOAD = "com.mstick4.torresai.action.RELOAD"
+
+        private const val MIC_RELEASE_DELAY_MS = 600L
+        private const val LISTEN_PRE_DELAY_MS = 150L
+        private const val BEEP_TONE_MS = 120L
+        private const val BEEP_SETTLE_MS = 200L
+        private const val RECORD_RETRY_DELAY_MS = 350L
 
         private val _state = MutableStateFlow(AssistantState.IDLE)
         val state: StateFlow<AssistantState> = _state.asStateFlow()

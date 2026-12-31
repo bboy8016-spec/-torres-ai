@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.widget.ArrayAdapter
 import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,6 +17,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.mstick4.torresai.audio.TtsSpeaker
 import com.mstick4.torresai.cloud.GeminiBrainClient
 import com.mstick4.torresai.cloud.GroqSttClient
 import com.mstick4.torresai.data.AppPrefs
@@ -33,6 +35,16 @@ class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var prefs: AppPrefs
+    private var testTts: TtsSpeaker? = null
+
+    private val voiceIds: List<String> = AppPrefs.GEMINI_VOICE_IDS
+    private val voiceLabels: List<String> = listOf(
+        "Zephyr — 밝고 맑은 여성 (추천)",
+        "Leda — 젊고 활기찬 여성",
+        "Kore — 또렷하고 단단한 여성",
+        "Aoede — 산뜻하고 편안한 여성",
+        "Autonoe — 밝고 부드러운 여성"
+    )
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -48,12 +60,25 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
         prefs = AppPrefs.get(this)
 
+        setupVoiceSpinner()
         loadPrefsIntoUi()
         setupSliders()
         setupPermissionButtons()
         setupTestButtons()
 
         binding.btnSave.setOnClickListener { saveAll() }
+    }
+
+    override fun onDestroy() {
+        testTts?.release()
+        testTts = null
+        super.onDestroy()
+    }
+
+    private fun setupVoiceSpinner() {
+        val adapter = ArrayAdapter(this, R.layout.item_spinner, R.id.tvSpinnerItem, voiceLabels)
+        adapter.setDropDownViewResource(R.layout.item_spinner)
+        binding.spGeminiVoice.adapter = adapter
     }
 
     override fun onResume() {
@@ -77,6 +102,11 @@ class SettingsActivity : AppCompatActivity() {
             AppPrefs.NAV_NAVER -> binding.rgNavApp.check(R.id.rbNavNaver)
             else -> binding.rgNavApp.check(R.id.rbNavTmap)
         }
+        when (prefs.ttsEngine) {
+            AppPrefs.TTS_ENGINE_ANDROID -> binding.rgTtsEngine.check(R.id.rbTtsAndroid)
+            else -> binding.rgTtsEngine.check(R.id.rbTtsGemini)
+        }
+        binding.spGeminiVoice.setSelection(voiceIds.indexOf(prefs.geminiVoice).coerceAtLeast(0), false)
         binding.sbSensitivity.max = 100
         binding.sbSensitivity.progress = prefs.sensitivity
         binding.sbCooldown.max = 60
@@ -209,6 +239,49 @@ class SettingsActivity : AppCompatActivity() {
             val result = NavLauncher.launchByQuery(this, "청주시청", navApp)
             binding.tvTestResult.text = "내비 테스트(${NavLauncher.labelOf(navApp)}): ${result.message}"
         }
+
+        binding.btnTestTts.setOnClickListener { runVoiceTest() }
+    }
+
+    private fun runVoiceTest() {
+        val engine = selectedTtsEngine()
+        val key = binding.etGeminiKey.text.toString().trim()
+        val voice = selectedGeminiVoice()
+        val voiceIndex = voiceIds.indexOf(voice).coerceAtLeast(0)
+        val voiceLabel = voiceLabels.getOrElse(voiceIndex) { voice }
+        val target = if (engine == AppPrefs.TTS_ENGINE_ANDROID) {
+            "Android 기본 TTS"
+        } else if (key.isBlank()) {
+            "Gemini ${voice} (키 없음 → Android 기본 TTS로 대체)"
+        } else {
+            "Gemini ${voice} (${voiceLabel})"
+        }
+        binding.tvTestResult.text = "목소리 테스트: ${target} 로 말하는 중..."
+        val speaker = testTts ?: TtsSpeaker(this, prefs) {
+            binding.tvTestResult.post {
+                val current = binding.tvTestResult.text?.toString().orEmpty()
+                if (current.startsWith("목소리 테스트:") && current.endsWith("말하는 중...")) {
+                    binding.tvTestResult.text = current.removeSuffix("말하는 중...") + "완료"
+                }
+            }
+        }.also { testTts = it }
+        speaker.speak(
+            "안녕하세요, 토레스입니다. 오늘도 안전 운전하세요.",
+            1.0f,
+            TtsSpeaker.Options(engine = engine, apiKey = key, voice = voice)
+        )
+    }
+
+    private fun selectedTtsEngine(): String =
+        if (binding.rgTtsEngine.checkedRadioButtonId == R.id.rbTtsAndroid) {
+            AppPrefs.TTS_ENGINE_ANDROID
+        } else {
+            AppPrefs.TTS_ENGINE_GEMINI
+        }
+
+    private fun selectedGeminiVoice(): String {
+        val idx = binding.spGeminiVoice.selectedItemPosition
+        return voiceIds.getOrElse(idx) { AppPrefs.DEFAULT_GEMINI_VOICE }
     }
 
     private fun selectedNavApp(): String = when (binding.rgNavApp.checkedRadioButtonId) {
@@ -229,6 +302,8 @@ class SettingsActivity : AppCompatActivity() {
             else -> AppPrefs.ENGINE_VOSK
         }
         prefs.defaultNavApp = selectedNavApp()
+        prefs.ttsEngine = selectedTtsEngine()
+        prefs.geminiVoice = selectedGeminiVoice()
         prefs.sensitivity = binding.sbSensitivity.progress
         prefs.cooldownMs = (binding.sbCooldown.progress * 100).coerceIn(300, 6000)
         prefs.silenceTimeoutMs = (binding.sbSilence.progress * 100).coerceIn(400, 4000)

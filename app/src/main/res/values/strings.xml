@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">토레스 AI</string>
-    <string name="settings_title">토레스 AI 설정</string>
+    <string name="app_name">토레스 AI v2</string>
+    <string name="settings_title">토레스 AI v2 설정</string>
     <string name="main_subtitle">M-Stick 4 차량용 음성 비서 · 깨우기 단어 “토레스”</string>
 
     <string name="btn_start">서비스 시작</string>
