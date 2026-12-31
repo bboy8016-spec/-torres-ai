@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">배민 내비 송신</string>
+    <string name="filter_nav">엠스틱 4로 길찾기 보내기</string>
+    <string name="filter_send">엠스틱 4로 주소 보내기</string>
+</resources>
