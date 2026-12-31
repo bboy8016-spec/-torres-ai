@@ -234,7 +234,6 @@ class ReceiverService : Service() {
                     }
                     try {
                         socket.use { s ->
-                            s.soTimeout = 8000
                             val line = BufferedReader(InputStreamReader(s.inputStream, Charsets.UTF_8)).readLine()
                             if (!line.isNullOrBlank()) {
                                 setBtStatus("데이터 수신됨")
