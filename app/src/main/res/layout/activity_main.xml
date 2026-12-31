@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_dark"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingTop="24dp"
+        android:paddingBottom="40dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="엠스틱 내비 수신"
+            android:textColor="@color/text_primary"
+            android:textSize="26sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="폰에서 보낸 배달 목적지를 받아 내비를 자동으로 실행합니다 (블루투스 기본 · 스위치로 인터넷 중계 전환)"
+            android:textColor="@color/text_secondary"
+            android:textSize="14sp" />
+
+        <TextView
+            style="@style/Nav.Text.Section"
+            android:text="1. 수신 상태" />
+
+        <TextView
+            android:id="@+id/tvPermissions"
+            style="@style/Nav.Text.Body" />
+
+        <Button
+            android:id="@+id/btnOpenPermissions"
+            style="@style/Nav.Button.Outlined"
+            android:text="권한 설정 열기 (블루투스 · 알림 · 화면 위 표시)" />
+
+        <Button
+            android:id="@+id/btnBatteryOpt"
+            style="@style/Nav.Button.Outlined"
+            android:text="배터리 최적화 예외 설정" />
+
+        <Button
+            android:id="@+id/btnStart"
+            style="@style/Nav.Button"
+            android:text="수신 시작" />
+
+        <Button
+            android:id="@+id/btnStop"
+            style="@style/Nav.Button.Outlined"
+            android:text="수신 중지" />
+
+        <TextView
+            android:id="@+id/tvStatusBt"
+            style="@style/Nav.Text.Body" />
+
+        <TextView
+            android:id="@+id/tvStatusRelay"
+            style="@style/Nav.Text.Body" />
+
+        <TextView
+            android:id="@+id/tvLast"
+            style="@style/Nav.Text.Body"
+            android:textColor="@color/accent_amber" />
+
+        <TextView
+            style="@style/Nav.Text.Section"
+            android:text="2. 전송 방식 (폰 송신 앱과 동일하게)" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swTransport"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="52dp"
+            android:text="인터넷 중계 사용 (끄면 블루투스)"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/tvTransportHint"
+            style="@style/Nav.Text.Body"
+            android:textColor="@color/text_secondary" />
+
+        <TextView
+            style="@style/Nav.Text.Section"
+            android:text="3. 인터넷 중계 설정 (ntfy)" />
+
+        <TextView
+            style="@style/Nav.Text.Label"
+            android:text="중계 서버 주소" />
+
+        <EditText
+            android:id="@+id/editRelayBase"
+            style="@style/Nav.EditText"
+            android:hint="https://ntfy.sh"
+            android:inputType="textUri" />
+
+        <TextView
+            style="@style/Nav.Text.Label"
+            android:text="주제 (송신 앱에 그대로 입력)" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <EditText
+                android:id="@+id/editRelayTopic"
+                style="@style/Nav.EditText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="baemin-nav-..."
+                android:inputType="textNoSuggestions" />
+
+            <Button
+                android:id="@+id/btnCopyTopic"
+                style="@style/Nav.Button.Small"
+                android:layout_marginStart="8dp"
+                android:text="복사" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/Nav.Text.Label"
+            android:text="공유 PIN (송신 앱에 그대로 입력)" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <EditText
+                android:id="@+id/editRelayPin"
+                style="@style/Nav.EditText"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="6자리 숫자"
+                android:inputType="textNoSuggestions" />
+
+            <Button
+                android:id="@+id/btnCopyPin"
+                style="@style/Nav.Button.Small"
+                android:layout_marginStart="8dp"
+                android:text="복사" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnNewTopic"
+                style="@style/Nav.Button.Small"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="주제 새로 만들기" />
+
+            <Button
+                android:id="@+id/btnNewPin"
+                style="@style/Nav.Button.Small"
+                android:layout_width="0dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="PIN 새로 만들기" />
+
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnSaveRelay"
+            style="@style/Nav.Button.Outlined"
+            android:text="중계 설정 저장" />
+
+        <TextView
+            style="@style/Nav.Text.Section"
+            android:text="4. 내비 실행 방식" />
+
+        <RadioGroup
+            android:id="@+id/rgNavMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <RadioButton
+                android:id="@+id/rbFollow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="폰에서 누른 내비 그대로 열기"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+
+            <RadioButton
+                android:id="@+id/rbKakao"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="항상 카카오내비로 열기"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+
+            <RadioButton
+                android:id="@+id/rbTmap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="항상 티맵으로 열기"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+
+            <RadioButton
+                android:id="@+id/rbNaver"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="항상 네이버지도로 열기"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+
+        </RadioGroup>
+
+        <TextView
+            style="@style/Nav.Text.Section"
+            android:text="5. 최근 수신 (10개)" />
+
+        <TextView
+            android:id="@+id/tvHistory"
+            style="@style/Nav.Text.Body"
+            android:textColor="@color/text_secondary" />
+
+    </LinearLayout>
+</ScrollView>
