@@ -355,7 +355,9 @@ class ReceiverService : Service() {
             prefs.lastReceivedAt = now
             return
         }
-        val name = payload.name.trim().ifBlank { payload.addr.trim() }.ifBlank { "목적지" }
+        val receivedName = payload.name.trim()
+        val receivedAddr = payload.addr.trim()
+        val name = receivedName.ifBlank { receivedAddr }.ifBlank { "목적지" }
         val mode = prefs.navMode
         val appPref: String? = when (mode) {
             "kakao" -> NavLauncher.APP_KAKAO
@@ -368,10 +370,52 @@ class ReceiverService : Service() {
                 else -> null
             }
         }
-        val plan = NavLauncher.buildPlan(this, payload.name, payload.addr, payload.lat, payload.lng, appPref)
+
+        // 좌표가 없으면 주소 → 이름 순으로 최대 1건 지오코딩(최대 3초)해서 좌표를 확보한다.
+        // 이 루프는 btLoop/relayLoop 백그라운드 스레드에서 실행된다.
+        var lat: Double? = payload.lat
+        var lng: Double? = payload.lng
+        val coordNote: String
+        if (payload.lat != null && payload.lng != null) {
+            coordNote = "좌표수신(${NavLauncher.formatCoords(payload.lat, payload.lng)})"
+        } else {
+            lat = null
+            lng = null
+            val partial = payload.lat != null || payload.lng != null
+            val partialNote = if (partial) "(일부만수신)" else ""
+            var resolved: Pair<Double, Double>? = null
+            var resolvedFrom = ""
+            if (receivedAddr.isNotBlank()) {
+                val hit = AddressGeocoder.resolve(this, receivedAddr)
+                if (hit != null) {
+                    resolved = hit
+                    resolvedFrom = "주소"
+                }
+            }
+            if (resolved == null && receivedName.isNotBlank() && receivedName != receivedAddr) {
+                val hit = AddressGeocoder.resolve(this, receivedName)
+                if (hit != null) {
+                    resolved = hit
+                    resolvedFrom = "이름"
+                }
+            }
+            val hit = resolved
+            if (hit != null) {
+                lat = hit.first
+                lng = hit.second
+                coordNote = "좌표없음${partialNote}→변환성공(${resolvedFrom}:${NavLauncher.formatCoords(hit.first, hit.second)})"
+            } else {
+                coordNote = "좌표없음${partialNote}→변환실패(검색어전달)"
+            }
+        }
+        val receivedNameText = receivedName.ifBlank { "-" }
+        val receivedAddrText = receivedAddr.ifBlank { "-" }
+        val recvNote = "수신[이름='${receivedNameText}', 주소='${receivedAddrText}'] · ${coordNote}"
+
+        val plan = NavLauncher.buildPlan(this, payload.name, payload.addr, lat, lng, appPref)
         if (plan == null) {
-            prefs.addHistory(HistoryItem(now, via, name, "실행할 주소 정보가 없습니다", false))
-            prefs.lastReceived = "${name} — 주소 정보 없음"
+            prefs.addHistory(HistoryItem(now, via, name, "${recvNote} · 실행할 주소 정보가 없습니다", false))
+            prefs.lastReceived = "${name} — ${recvNote} · 주소 정보 없음"
             prefs.lastReceivedAt = now
             return
         }
@@ -379,15 +423,18 @@ class ReceiverService : Service() {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             Settings.canDrawOverlays(this)
         if (canLaunchNow) {
-            val result = NavLauncher.launchIntent(this, plan.intent)
-            prefs.addHistory(HistoryItem(now, via, name, "${plan.description} ${result.message}", result.launched))
-            prefs.lastReceived = "${name} — ${plan.description}"
+            val result = NavLauncher.launch(this, plan)
+            val detail = "${recvNote} · 방식=${plan.method} · ${plan.description} ${result.message}"
+            prefs.addHistory(HistoryItem(now, via, name, detail, result.launched))
+            prefs.lastReceived = "${name} — ${coordNote} · ${plan.description} ${result.message}"
             prefs.lastReceivedAt = now
         } else {
             postOpenNotification(name, plan)
             val detail = "알림을 누르면 내비가 열립니다 (자동 실행 권한 없음: '화면 위 표시' 허용 권장)"
-            prefs.addHistory(HistoryItem(now, via, name, "${plan.description} · ${detail}", true))
-            prefs.lastReceived = "${name} — ${detail}"
+            prefs.addHistory(
+                HistoryItem(now, via, name, "${recvNote} · 방식=${plan.method} · ${plan.description} · ${detail}", true)
+            )
+            prefs.lastReceived = "${name} — ${coordNote} · ${plan.description} · ${detail}"
             prefs.lastReceivedAt = now
         }
     }
