@@ -355,9 +355,8 @@ class ReceiverService : Service() {
             prefs.lastReceivedAt = now
             return
         }
-        val receivedName = payload.name.trim()
-        val receivedAddr = payload.addr.trim()
-        val name = receivedName.ifBlank { receivedAddr }.ifBlank { "목적지" }
+        var receivedName = payload.name.trim()
+        var receivedAddr = payload.addr.trim()
         val mode = prefs.navMode
         val appPref: String? = when (mode) {
             "kakao" -> NavLauncher.APP_KAKAO
@@ -377,7 +376,23 @@ class ReceiverService : Service() {
         var lng: Double? = payload.lng
         val coordNote: String
         if (payload.lat != null && payload.lng != null) {
-            coordNote = "좌표수신(${NavLauncher.formatCoords(payload.lat, payload.lng)})"
+            val baseNote = "좌표수신(${NavLauncher.formatCoords(payload.lat, payload.lng)})"
+            if (receivedName.isBlank() && receivedAddr.isBlank()) {
+                // 배민의 kakaomap:// 링크처럼 이름·주소가 비어 오면 좌표를 주소로 역변환한다.
+                // (카카오내비는 destination.name이 비면 길안내 인텐트를 무시하므로 비면 안 됨)
+                val rev = AddressGeocoder.reverse(this, payload.lat, payload.lng)
+                if (!rev.isNullOrBlank()) {
+                    receivedName = rev
+                    receivedAddr = rev
+                    coordNote = "${baseNote} · 역변환성공(${rev})"
+                } else {
+                    receivedName = "목적지"
+                    receivedAddr = "목적지"
+                    coordNote = "${baseNote} · 역변환실패→'목적지'"
+                }
+            } else {
+                coordNote = baseNote
+            }
         } else {
             lat = null
             lng = null
@@ -408,11 +423,12 @@ class ReceiverService : Service() {
                 coordNote = "좌표없음${partialNote}→변환실패(검색어전달)"
             }
         }
+        val name = receivedName.ifBlank { receivedAddr }.ifBlank { "목적지" }
         val receivedNameText = receivedName.ifBlank { "-" }
         val receivedAddrText = receivedAddr.ifBlank { "-" }
         val recvNote = "수신[이름='${receivedNameText}', 주소='${receivedAddrText}'] · ${coordNote}"
 
-        val plan = NavLauncher.buildPlan(this, payload.name, payload.addr, lat, lng, appPref)
+        val plan = NavLauncher.buildPlan(this, receivedName, receivedAddr, lat, lng, appPref)
         if (plan == null) {
             prefs.addHistory(HistoryItem(now, via, name, "${recvNote} · 실행할 주소 정보가 없습니다", false))
             prefs.lastReceived = "${name} — ${recvNote} · 주소 정보 없음"
@@ -423,7 +439,11 @@ class ReceiverService : Service() {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             Settings.canDrawOverlays(this)
         if (canLaunchNow) {
+            armAutoStartIfNeeded(plan, name, via)
             val result = NavLauncher.launch(this, plan)
+            if (!result.launched || result.message.contains("대체 실행")) {
+                NavAutoStartService.disarm()
+            }
             val detail = "${recvNote} · 방식=${plan.method} · ${plan.description} ${result.message}"
             prefs.addHistory(HistoryItem(now, via, name, detail, result.launched))
             prefs.lastReceived = "${name} — ${coordNote} · ${plan.description} ${result.message}"
@@ -436,6 +456,30 @@ class ReceiverService : Service() {
             )
             prefs.lastReceived = "${name} — ${coordNote} · ${plan.description} · ${detail}"
             prefs.lastReceivedAt = now
+        }
+    }
+
+    /**
+     * 내비 앱을 직접 실행할 때만 '안내 시작' 자동 클릭을 15초간 무장한다.
+     * pref 스위치 OFF 또는 접근성 권한 미허용이면 무장하지 않는다.
+     */
+    private fun armAutoStartIfNeeded(plan: NavLauncher.LaunchPlan, name: String, via: String) {
+        try {
+            if (!prefs.autoStart) return
+            if (!NavAutoStartService.isEnabled(this)) return
+            val pkg = plan.intent.`package` ?: return
+            if (pkg !in NavAutoStartService.SUPPORTED_PACKAGES) return
+            NavAutoStartService.arm(pkg, NavAutoStartService.DEFAULT_WINDOW_MS) { ok, message ->
+                try {
+                    val now = System.currentTimeMillis()
+                    val detail = "자동 시작: ${message}"
+                    prefs.addHistory(HistoryItem(now, via, name, detail, ok))
+                    prefs.lastReceived = "${name} — ${detail}"
+                    prefs.lastReceivedAt = now
+                } catch (_: Throwable) {
+                }
+            }
+        } catch (_: Throwable) {
         }
     }
 

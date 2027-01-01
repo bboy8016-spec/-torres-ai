@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">엠스틱 내비 수신</string>
+    <string name="auto_start_service_label">내비 안내 시작 자동 누르기</string>
+    <string name="accessibility_service_description">티맵·카카오내비·네이버지도가 목적지와 함께 열린 직후 화면에 나타나는 \'안내 시작\' 버튼을 한 번만 자동으로 눌러 줍니다. 목적지를 전달해 내비를 실행한 뒤 15초 동안만 동작하며, 그 밖의 화면은 읽지 않습니다.</string>
 </resources>

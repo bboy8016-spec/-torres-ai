@@ -91,7 +91,7 @@ object NavLauncher {
         preferred: String
     ): LaunchPlan {
         val coordText = formatCoords(lat, lng)
-        val destLabel = query.ifBlank { coordText }
+        val destLabel = query.ifBlank { "목적지" }
         val geoUrl = "geo:${lat},${lng}?q=${Uri.encode("${lat},${lng}(${destLabel})")}"
         val geoPlain = Intent(Intent.ACTION_VIEW, Uri.parse(geoUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val backupLabel = "geo: 좌표(${coordText})"
@@ -276,9 +276,12 @@ object NavLauncher {
             ).setPackage(pkg).addCategory(Intent.CATEGORY_BROWSABLE)
             APP_KAKAO -> {
                 // 카카오내비 길안내 표준 파라미터: destination{name, x=경도, y=위도}, option{coord_type:"wgs84"}
+                // 카카오내비는 destination.name이 빈 문자열이면 내비게이션 인텐트를 조용히 무시하므로
+                // 어떤 경우에도 비어 있지 않은 이름을 넘긴다.
+                val safeName = name.trim().ifBlank { "목적지" }
                 val param = JSONObject().apply {
                     put("destination", JSONObject().apply {
-                        put("name", name)
+                        put("name", safeName)
                         put("x", lon)
                         put("y", lat)
                     })

@@ -59,6 +59,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rbKakao: RadioButton
     private lateinit var rbTmap: RadioButton
     private lateinit var rbNaver: RadioButton
+    private lateinit var swAutoStart: CompoundButton
+    private lateinit var btnAccessibility: Button
     private lateinit var tvHistory: TextView
 
     private val handler = Handler(Looper.getMainLooper())
@@ -107,6 +109,8 @@ class MainActivity : AppCompatActivity() {
         rbKakao = findViewById(R.id.rbKakao)
         rbTmap = findViewById(R.id.rbTmap)
         rbNaver = findViewById(R.id.rbNaver)
+        swAutoStart = findViewById(R.id.swAutoStart)
+        btnAccessibility = findViewById(R.id.btnAccessibility)
         tvHistory = findViewById(R.id.tvHistory)
 
         editRelayBase.setText(prefs.relayBase)
@@ -135,6 +139,13 @@ class MainActivity : AppCompatActivity() {
                 else -> "follow"
             }
         }
+
+        swAutoStart.isChecked = prefs.autoStart
+        swAutoStart.setOnCheckedChangeListener { _, checked ->
+            prefs.autoStart = checked
+            refreshAccessibilityUi()
+        }
+        btnAccessibility.setOnClickListener { openAccessibilitySettings() }
 
         btnStart.setOnClickListener {
             prefs.wantRunning = true
@@ -172,6 +183,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         updateTransportHint()
+        refreshAccessibilityUi()
         renderHistory()
         refreshUi()
         requestRuntimePermissionsIfNeeded()
@@ -248,6 +260,39 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun openAccessibilitySettings() {
+        if (!NavAutoStartService.isEnabled(this)) {
+            Toast.makeText(
+                this,
+                "설정 목록에서 '엠스틱 내비 수신'의 '내비 안내 시작 자동 누르기'를 켜 주세요.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        try {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Throwable) {
+                Toast.makeText(this, "접근성 설정을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun refreshAccessibilityUi() {
+        if (!::btnAccessibility.isInitialized) return
+        val enabled = NavAutoStartService.isEnabled(this)
+        if (enabled) {
+            btnAccessibility.text = "접근성 허용됨"
+            btnAccessibility.setTextColor(ContextCompat.getColor(this, R.color.accent_green))
+        } else {
+            btnAccessibility.text = "접근성 권한 필요 — 눌러서 켜기"
+            btnAccessibility.setTextColor(ContextCompat.getColor(this, R.color.accent_amber))
+        }
+        val autoOn = prefs.autoStart
+        btnAccessibility.alpha = if (autoOn) 1f else 0.5f
     }
 
     private fun requestBatteryExemption() {
@@ -346,6 +391,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             tvLast.text = "마지막 수신: 아직 없음"
         }
+        refreshAccessibilityUi()
         renderHistory()
     }
 

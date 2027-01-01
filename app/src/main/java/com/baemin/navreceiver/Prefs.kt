@@ -38,6 +38,11 @@ class Prefs(context: Context) {
         get() = sp.getString("nav_mode", "follow") ?: "follow"
         set(v) { sp.edit().putString("nav_mode", v).apply() }
 
+    // 내비 실행 직후 '안내 시작' 버튼 1회 자동 클릭 (접근성 권한을 켰을 때만 실제 동작)
+    var autoStart: Boolean
+        get() = sp.getBoolean("auto_start", true)
+        set(v) { sp.edit().putBoolean("auto_start", v).apply() }
+
     var wantRunning: Boolean
         get() = sp.getBoolean("want_running", true)
         set(v) { sp.edit().putBoolean("want_running", v).apply() }

@@ -236,6 +236,30 @@
 
         <TextView
             style="@style/Nav.Text.Section"
+            android:text="4-2. 내비 '안내 시작' 자동 누르기 (접근성)" />
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swAutoStart"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:minHeight="52dp"
+            android:text="내비 '안내 시작' 자동 누르기"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <TextView
+            style="@style/Nav.Text.Body"
+            android:text="티맵·카카오내비가 열린 직후 '안내 시작' 버튼이 나타나면 정확히 한 번만 자동으로 누릅니다. 15초 안에 못 찾으면 자동으로 해제됩니다."
+            android:textColor="@color/text_secondary" />
+
+        <Button
+            android:id="@+id/btnAccessibility"
+            style="@style/Nav.Button.Outlined"
+            android:text="접근성 권한 필요 — 눌러서 켜기" />
+
+        <TextView
+            style="@style/Nav.Text.Section"
             android:text="5. 최근 수신 (10개)" />
 
         <TextView
