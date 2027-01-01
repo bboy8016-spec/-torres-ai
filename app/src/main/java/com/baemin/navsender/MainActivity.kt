@@ -48,7 +48,6 @@ class MainActivity : AppCompatActivity() {
     private val btLabels = ArrayList<String>()
     private var btAdapter: ArrayAdapter<String>? = null
     private var suppressSpinnerSave = false
-    private var pendingAutoSend: DestParser.Parsed? = null
 
     private val timeFmt = SimpleDateFormat("MM-dd HH:mm:ss", Locale.KOREA)
 
@@ -57,11 +56,6 @@ class MainActivity : AppCompatActivity() {
     ) { granted ->
         if (granted) {
             refreshBonded(selectSaved = true)
-            val pending = pendingAutoSend
-            if (pending != null) {
-                pendingAutoSend = null
-                sendParsed(pending, "자동 수신")
-            }
         } else {
             tvBtInfo.text = "블루투스 권한이 거부되었습니다. 설정에서 권한을 허용하거나 인터넷 중계를 켜세요."
         }
@@ -134,13 +128,6 @@ class MainActivity : AppCompatActivity() {
         refreshBonded(selectSaved = true)
         updateModeInfo()
         renderHistory()
-        handleIncomingIntent(intent)
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleIncomingIntent(intent)
     }
 
     override fun onResume() {
@@ -224,28 +211,6 @@ class MainActivity : AppCompatActivity() {
         }
         suppressSpinnerSave = false
         updateModeInfo()
-    }
-
-    private fun handleIncomingIntent(intent: Intent?) {
-        if (intent == null) return
-        val action = intent.action ?: return
-        if (action != Intent.ACTION_VIEW && action != Intent.ACTION_SEND) return
-        val parsed = DestParser.fromIntent(intent)
-        if (parsed == null) {
-            tvStatus.text = "받은 링크/주소에서 목적지를 읽지 못했습니다. 주소를 직접 입력해 보내 주세요."
-            tvStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_amber))
-            return
-        }
-        val label = parsed.name.ifBlank { parsed.addr }
-        editDestination.setText(label)
-        if (!prefs.useRelay && !hasBtPermission()) {
-            pendingAutoSend = parsed
-            tvStatus.text = "블루투스 권한을 허용하면 '${label}' 목적지를 자동으로 보냅니다."
-            tvStatus.setTextColor(ContextCompat.getColor(this, R.color.accent_amber))
-            ensureBtPermission()
-            return
-        }
-        sendParsed(parsed, "길찾기 수신")
     }
 
     private fun pasteAndSend() {

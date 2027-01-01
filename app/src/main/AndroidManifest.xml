@@ -22,6 +22,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.NavSender">
 
+        <!-- 설정 화면: 앱 목록에서 직접 열 때만 표시 -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -34,6 +35,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+        </activity>
+
+        <!-- 다른 앱의 길찾기/공유 링크를 화면 없이 받아 바로 전송하는 투명 다리 -->
+        <activity
+            android:name=".ShareBridgeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:label="@string/app_name">
 
             <intent-filter android:label="@string/filter_nav">
                 <action android:name="android.intent.action.VIEW" />
