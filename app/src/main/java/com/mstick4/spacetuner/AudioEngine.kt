@@ -534,26 +534,21 @@ object AudioEngine {
      */
     @android.annotation.TargetApi(Build.VERSION_CODES.P)
     private fun createLimiter(session: Int): DynamicsProcessing {
-        val dp = DynamicsProcessing(0, session)
-        val cfg = dp.getConfig() ?: throw IllegalStateException("DynamicsProcessing config 없음")
-        val channelCount = cfg.getChannelCount()
-        if (channelCount <= 0) throw IllegalStateException("DynamicsProcessing 채널 수 0")
-        for (i in 0 until channelCount) {
-            val ch = cfg.getChannelByChannelIndex(i) ?: continue
-            val lim = DynamicsProcessing.Limiter(
-                true,
-                true,
-                -1,
-                LIMITER_ATTACK_MS,
-                LIMITER_RELEASE_MS,
-                LIMITER_RATIO,
-                LIMITER_THRESHOLD_DB,
-                0.0f
-            )
-            ch.setLimiter(lim)
-            cfg.setChannelTo(i, ch)
-        }
-        dp.setConfig(cfg)
+        // cfg = null → 엔진 기본 구성(2채널, 리미터 스테이지 포함)을 사용한다.
+        val dp = DynamicsProcessing(0, session, null)
+        // 문턱 -1.8dB, 비율 20:1, 어택 1ms, 릴리즈 60ms, 후처리 게인 0dB(보수적).
+        // linkGroup 0으로 모든 채널을 묶어 한쪽 채널만 눌려 입체감이 흔들리지 않게 한다.
+        val lim = DynamicsProcessing.Limiter(
+            true,
+            true,
+            0,
+            LIMITER_ATTACK_MS,
+            LIMITER_RELEASE_MS,
+            LIMITER_RATIO,
+            LIMITER_THRESHOLD_DB,
+            0.0f
+        )
+        dp.setLimiterAllChannelsTo(lim)
         return dp
     }
 
