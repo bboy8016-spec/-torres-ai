@@ -85,11 +85,11 @@
 
 ## 4. 빌드 (GitHub Actions)
 
-기존 저장소 `bboy8016-spec/-torres-ai`의 `.github/workflows/build-apk.yml` 구조를 그대로 사용합니다. `rider-dual-switch` 전용 격리 브랜치에서 빌드됩니다.
+기존 저장소 `bboy8016-spec/-torres-ai`의 `.github/workflows/build-apk.yml`을 내용 변경 없이 그대로 재사용합니다. `rider-dual-switch` 전용 격리 브랜치에서 수동 실행(`workflow_dispatch`)으로 빌드합니다.
 
-- 자동 트리거: `rider-dual-switch` 브랜치 push
 - 수동 실행: `gh workflow run build-apk.yml --ref rider-dual-switch`
-- 산출물(아티팩트): `rider-dual-switch-debug-apk` → `app/build/outputs/apk/debug/app-debug.apk`
+- 아티팩트 이름은 기존 워크플로 그대로 `torres-voice-ai-debug-apk` → 내려받아 `rider-dual-switch-debug.apk`로 저장
+- 빌드 산출물 경로: `app/build/outputs/apk/debug/app-debug.apk`
 
 ---
 
