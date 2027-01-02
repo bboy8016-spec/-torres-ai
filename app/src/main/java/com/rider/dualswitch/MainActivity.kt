@@ -55,6 +55,9 @@ class MainActivity : AppCompatActivity() {
 
         private val DURATIONS = intArrayOf(Prefs.FLASH_10S, Prefs.FLASH_30S, Prefs.FLASH_UNTIL_TAP)
         private val DURATION_LABELS = arrayOf("10초", "30초", "탭할 때까지")
+
+        private val ORIENTATIONS = arrayOf(Prefs.ORIENTATION_VERTICAL, Prefs.ORIENTATION_HORIZONTAL)
+        private val ORIENTATION_LABELS = arrayOf("세로 ↕", "가로 ↔")
     }
 
     private val prefs by lazy { Prefs.get(this) }
@@ -69,6 +72,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var alphaSeek: SeekBar
     private lateinit var alphaLabel: TextView
     private val durationChips = arrayOfNulls<TextView>(3)
+    private val orientationChips = arrayOfNulls<TextView>(2)
     private lateinit var vibrateSwitch: SwitchCompat
     private var refreshingUi = false
 
@@ -89,8 +93,11 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(content)
         setContentView(scroll)
 
+        // v1.0.1: v1.0.0 이 소비자용 앱(배달의민족/쿠팡이츠)을 자동 저장했던 경우 먼저 다시 탐색 (refreshUi 보다 먼저!)
+        AppDiscovery.migrateV101(this, prefs)
         buildUi(content)
         refreshUi()
+        showMigrationNoteIfAny()
     }
 
     override fun onResume() {
@@ -329,17 +336,56 @@ class MainActivity : AppCompatActivity() {
     private fun buildShapeCard(): LinearLayout {
         val card = card()
 
+        // 배열 방향: 세로(위·아래) / 가로(좌·우)
+        card.addView(textView("배열 방향", 15f, COLOR_TEXT, true))
+        val orientRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (i in 0..1) {
+            val chip = textView(ORIENTATION_LABELS[i], 13f, COLOR_SUBTEXT, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(11), dp(4), dp(11))
+                isClickable = true
+                setOnClickListener { setOrientation(ORIENTATIONS[i]) }
+            }
+            val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            if (i > 0) lp.leftMargin = dp(6)
+            orientRow.addView(chip, lp)
+            orientationChips[i] = chip
+        }
+        card.addView(
+            orientRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        )
+        card.addView(
+            textView(
+                "세로 = 버튼 2개가 위·아래로, 가로 = 좌·우로 붙습니다. 누르면 오버레이에 바로 적용됩니다.",
+                11f, COLOR_SUBTEXT
+            ),
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        )
+
         val sizeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        card.addView(
+            sizeRow,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(16) }
+        )
         sizeRow.addView(
             textView("버튼 크기", 15f, COLOR_TEXT, true),
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         )
         sizeLabel = textView("72 dp", 14f, COLOR_MINT, true)
         sizeRow.addView(sizeLabel)
-        card.addView(sizeRow)
 
         sizeSeek = SeekBar(this).apply {
             max = Prefs.MAX_SIZE_DP - Prefs.MIN_SIZE_DP
@@ -653,6 +699,7 @@ class MainActivity : AppCompatActivity() {
             styleChips(
                 prefs.getInt(Prefs.KEY_FLASH_DURATION, Prefs.DEFAULT_FLASH_MS)
             )
+            styleOrientationChips(Prefs.getOrientation(prefs))
             vibrateSwitch.isChecked = prefs.getBoolean(Prefs.KEY_VIBRATE, true)
         } finally {
             refreshingUi = false
@@ -710,6 +757,47 @@ class MainActivity : AppCompatActivity() {
     private fun setFlashDuration(ms: Int) {
         prefs.edit().putInt(Prefs.KEY_FLASH_DURATION, ms).apply()
         styleChips(ms)
+    }
+
+    private fun styleOrientationChips(selected: String) {
+        for (i in ORIENTATIONS.indices) {
+            val isSelected = ORIENTATIONS[i] == selected
+            val chip = orientationChips[i] ?: continue
+            chip.background = rounded(
+                if (isSelected) COLOR_CYAN else COLOR_CHIP_OFF,
+                12,
+                if (isSelected) null else COLOR_CARD_STROKE
+            )
+            chip.setTextColor(if (isSelected) COLOR_DARK_TEXT else COLOR_SUBTEXT)
+        }
+    }
+
+    /** 배열 방향을 저장하고 실행 중인 오버레이에 즉시 반영한다 (서비스 재시작 없음) */
+    private fun setOrientation(value: String) {
+        val v = if (value == Prefs.ORIENTATION_HORIZONTAL) Prefs.ORIENTATION_HORIZONTAL else Prefs.ORIENTATION_VERTICAL
+        prefs.edit().putString(Prefs.KEY_ORIENTATION, v).apply()
+        styleOrientationChips(v)
+        OverlayService.refreshIfRunning(this)
+        toast(if (v == Prefs.ORIENTATION_HORIZONTAL) "버튼 배열을 가로로 바꿨어요" else "버튼 배열을 세로로 바꿨어요")
+    }
+
+    /** v1.0.1 첫 실행 안내: 소비자용 앱으로 잘못 잡혔던 슬롯을 어떻게 고쳤는지 한 번 보여 줌 */
+    private fun showMigrationNoteIfAny() {
+        val note = prefs.getString(Prefs.KEY_MIGRATION_NOTE_V101, "") ?: ""
+        if (note.isBlank()) return
+        prefs.edit().remove(Prefs.KEY_MIGRATION_NOTE_V101).apply()
+        try {
+            AlertDialog.Builder(this)
+                .setTitle("앱 자동 탐색을 다시 확인했어요")
+                .setMessage(
+                    note + "\n\n이전 버전(v1.0.0)이 소비자용 주문 앱(배달의민족·쿠팡이츠)을 배달 앱 자리로 " +
+                        "잘못 잡던 버그를 고쳤습니다."
+                )
+                .setPositiveButton("확인", null)
+                .show()
+        } catch (t: Throwable) {
+            toast(note)
+        }
     }
 
     // ---------------------------------------------------------------- actions
@@ -847,12 +935,19 @@ class MainActivity : AppCompatActivity() {
             .setTitle(AppDiscovery.SLOT_HINTS.getOrElse(slot) { "앱 선택" })
             .setAdapter(adapter) { _, which ->
                 val app = apps[which]
-                prefs.edit().putString(Prefs.slotKey(slot), app.packageName).apply()
+                // 직접 고른 앱은 manual=true 로 표시해 자동 탐색이 덮어쓰지 않게 한다
+                prefs.edit()
+                    .putString(Prefs.slotKey(slot), app.packageName)
+                    .putBoolean(Prefs.manualKey(slot), true)
+                    .apply()
                 refreshUi()
                 OverlayService.refreshIfRunning(this)
             }
             .setNeutralButton("자동 탐색") { _, _ ->
-                prefs.edit().remove(Prefs.slotKey(slot)).apply()
+                prefs.edit()
+                    .remove(Prefs.slotKey(slot))
+                    .remove(Prefs.manualKey(slot))
+                    .apply()
                 AppDiscovery.resolveSlot(this, prefs, slot)
                 refreshUi()
                 OverlayService.refreshIfRunning(this)

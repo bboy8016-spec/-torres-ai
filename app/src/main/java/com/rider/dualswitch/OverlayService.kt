@@ -44,6 +44,8 @@ class OverlayService : Service() {
     companion object {
         private const val CHANNEL_ID = "rider_dual_switch_overlay"
         private const val NOTIF_ID = 1001
+        /** 버튼 2개 사이 간격(dp) — 세로면 위아래, 가로면 좌우 */
+        private const val GAP_DP = 4
 
         const val ACTION_START = "com.rider.dualswitch.action.START"
         const val ACTION_STOP = "com.rider.dualswitch.action.STOP"
@@ -113,6 +115,8 @@ class OverlayService : Service() {
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
+        // v1.0.1: v1.0.0 이 소비자용 앱을 자동 저장했던 슬롯을 한 번만 다시 탐색
+        AppDiscovery.migrateV101(this, prefs)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -224,9 +228,10 @@ class OverlayService : Service() {
             clipChildren = false
             clipToPadding = false
         }
+        val horizontal = isHorizontal()
         val panelView = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
             clipChildren = false
             clipToPadding = false
             setPadding(dp(2), dp(2), dp(2), dp(2))
@@ -238,7 +243,9 @@ class OverlayService : Service() {
             attachTouch(v, pair)
             buttons[pair] = v
             panelView.addView(v, LinearLayout.LayoutParams(sizePx, sizePx).apply {
-                topMargin = if (pair == 1) dp(4) else 0
+                if (pair == 1) {
+                    if (horizontal) leftMargin = dp(GAP_DP) else topMargin = dp(GAP_DP)
+                }
             })
         }
         rootView.addView(
@@ -301,7 +308,8 @@ class OverlayService : Service() {
         savePosition()
     }
 
-    private fun clampAndUpdate() {
+    /** force=true 면 좌표가 같아도 WindowManager.updateViewLayout 로 크기·방향 변경을 반영한다 */
+    private fun clampAndUpdate(force: Boolean = false) {
         val lp = layoutParams ?: return
         val rv = root ?: return
         val dm = resources.displayMetrics
@@ -309,10 +317,12 @@ class OverlayService : Service() {
         val h = if (rv.height > 0) rv.height else dp(200)
         val newX = lp.x.coerceIn(0, (dm.widthPixels - w).coerceAtLeast(0))
         val newY = lp.y.coerceIn(0, (dm.heightPixels - h).coerceAtLeast(0))
-        if (newX != lp.x || newY != lp.y) {
+        if (force || newX != lp.x || newY != lp.y) {
+            val moved = newX != lp.x || newY != lp.y
             lp.x = newX
             lp.y = newY
             updateLayout()
+            if (moved) savePosition()
         }
     }
 
@@ -338,23 +348,48 @@ class OverlayService : Service() {
 
     // ---------------------------------------------------------------- settings
 
+    private fun isHorizontal(): Boolean =
+        Prefs.getOrientation(prefs) == Prefs.ORIENTATION_HORIZONTAL
+
     private fun applySettings() {
         if (applying) return
         val rv = root ?: return
         applying = true
         try {
+            val horizontal = isHorizontal()
+            var layoutChanged = false
+
+            // 배열 방향(세로/가로) 즉시 전환 — 서비스 재시작 없이 LinearLayout 방향을 바꾼다
+            val pv = panel
+            val wantOrientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            if (pv != null && pv.orientation != wantOrientation) {
+                pv.orientation = wantOrientation
+                layoutChanged = true
+            }
+
             val sizePx = dp(
                 prefs.getInt(Prefs.KEY_SIZE_DP, Prefs.DEFAULT_SIZE_DP)
                     .coerceIn(Prefs.MIN_SIZE_DP, Prefs.MAX_SIZE_DP)
             )
+            val gapPx = dp(GAP_DP)
             for (pair in 0..1) {
                 val v = buttons[pair] ?: continue
                 val lp = v.layoutParams
                 if (lp != null && (lp.width != sizePx || lp.height != sizePx)) {
                     lp.width = sizePx
                     lp.height = sizePx
-                    v.layoutParams = lp
+                    layoutChanged = true
                 }
+                if (lp is LinearLayout.LayoutParams) {
+                    val wantLeft = if (horizontal && pair == 1) gapPx else 0
+                    val wantTop = if (!horizontal && pair == 1) gapPx else 0
+                    if (lp.leftMargin != wantLeft || lp.topMargin != wantTop) {
+                        lp.leftMargin = wantLeft
+                        lp.topMargin = wantTop
+                        layoutChanged = true
+                    }
+                }
+                if (lp != null) v.layoutParams = lp
                 v.setAccent(SwitchButtonView.PAIR_ACCENT[pair])
                 v.setFlashColors(SwitchButtonView.PAIR_FLASH_1[pair], SwitchButtonView.PAIR_FLASH_2[pair])
                 refreshButton(pair)
@@ -363,7 +398,17 @@ class OverlayService : Service() {
             if (!isFlashingAny()) {
                 rv.alpha = idleAlpha()
             }
-            rv.post { clampAndUpdate() }
+            // 방향·크기가 바뀌면 새 크기로 다시 배치하고, 화면 밖으로 나가면 안쪽으로 당긴다
+            if (layoutChanged) {
+                rv.post {
+                    updateLayout()
+                    rv.requestLayout()
+                    // 재배치(measure/layout) 후 실제 크기 기준으로 다시 안쪽으로 clamp
+                    rv.post { clampAndUpdate() }
+                }
+            } else {
+                rv.post { clampAndUpdate() }
+            }
         } finally {
             applying = false
         }
@@ -545,6 +590,8 @@ class OverlayService : Service() {
     }
 
     private fun matchesDeliveryApp(pkg: String, slot: Int, resolvedPkg: String): Boolean {
+        // 소비자용 앱(배달의민족/쿠팡이츠 주문 앱) 알림은 배달 앱 알림으로 보지 않는다
+        if (AppDiscovery.isExcluded(pkg)) return false
         if (pkg == resolvedPkg) return true
         // 자동 매칭이 실패해 기본 후보(미설치)로 남아 있을 때만 앱 라벨로 한 번 더 확인
         if (!AppDiscovery.isInstalled(this, resolvedPkg)) {
