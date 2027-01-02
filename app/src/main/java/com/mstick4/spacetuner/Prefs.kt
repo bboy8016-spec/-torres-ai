@@ -54,6 +54,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("background_always", false)
         set(v) { sp.edit().putBoolean("background_always", v).apply() }
 
+    /** 클리핑(소리 찢어짐) 방지 리미터 (Android 9+ DynamicsProcessing, 기본 켜짐) */
+    var limiterEnabled: Boolean
+        get() = sp.getBoolean("limiter_enabled", true)
+        set(v) { sp.edit().putBoolean("limiter_enabled", v).apply() }
+
     /** 프리셋 선택: 값 전체를 프리셋으로 맞추고 개별 조절 흔적을 지운다. */
     fun applyPreset(index: Int) {
         val i = index.coerceIn(0, Presets.list.size - 1)

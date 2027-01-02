@@ -55,6 +55,7 @@ class MainActivity : Activity() {
     private lateinit var virtBar: SeekBar
     private lateinit var bassValue: TextView
     private lateinit var bassBar: SeekBar
+    private lateinit var limiterSwitch: Switch
     private val reverbButtons = mutableListOf<Pair<Short, Button>>()
 
     private lateinit var eqMessage: TextView
@@ -422,6 +423,20 @@ class MainActivity : Activity() {
         bassBar = bPair.first
         bassValue = bPair.second
 
+        // 클리핑(소리 찢어짐) 방지 리미터 토글 (기본 ON)
+        limiterSwitch = makeSwitch("클리핑 방지 리미터 (기본 ON)")
+        limiterSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!updatingUi) AudioEngine.setLimiterEnabled(checked)
+        }
+        levelCard.addView(limiterSwitch)
+        makeText(
+            levelCard,
+            "소리 찢어짐 방지: 큰 소리를 -1.8dB 선에서 눌러 주는 리미터(Android 9+ DynamicsProcessing, 기기 미지원 시 자동 우회)와 함께, 공간감은 최대 80%·저음은 최대 75%까지만 실제 반영됩니다.",
+            12f,
+            R.color.text_hint,
+            false
+        )
+
         val revCard = makeCard(right)
         makeText(revCard, "리버브 (공간 울림)", 15f, R.color.accent_cyan, true)
         val revRow1 = LinearLayout(this)
@@ -739,6 +754,7 @@ class MainActivity : Activity() {
             virtValue.setText("${Math.round(st.virtualizer / 10.0)}%")
             bassBar.setProgress(st.bassBoost.coerceIn(0, 1000))
             bassValue.setText("${Math.round(st.bassBoost / 10.0)}%")
+            limiterSwitch.setChecked(st.limiterEnabled)
 
             // 리버브 버튼
             for ((value, btn) in reverbButtons) {

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
@@ -41,6 +42,7 @@ data class EngineState(
     val virtualizer: Int = 0,
     val bassBoost: Int = 0,
     val reverb: Short = PresetReverb.PRESET_NONE,
+    val limiterEnabled: Boolean = true,
     val globalMode: Boolean = false,
     val sessionId: Int = -1,
     val sessionPackage: String = "",
@@ -69,6 +71,16 @@ object AudioEngine {
     private const val TAG = "SpaceTuner"
     private const val UNBOUND = Int.MIN_VALUE
 
+    /** 슬라이더 최대치에서도 과도한 왜곡을 줄이기 위한 실제 적용 상한 (0..1000) */
+    const val VIRTUALIZER_CAP = 800
+    const val BASS_CAP = 750
+
+    /** 클리핑 방지 리미터 설정값 */
+    const val LIMITER_THRESHOLD_DB = -1.8f
+    const val LIMITER_RATIO = 20.0f
+    const val LIMITER_ATTACK_MS = 1.0f
+    const val LIMITER_RELEASE_MS = 60.0f
+
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { r ->
         Thread(r, "SpaceTunerEngine").apply { isDaemon = true }
@@ -90,6 +102,7 @@ object AudioEngine {
     private var bassBoost: BassBoost? = null
     private var reverb: PresetReverb? = null
     private var equalizer: Equalizer? = null
+    private var limiterDp: DynamicsProcessing? = null
     private var boundSession: Int = UNBOUND
 
     private var sessionId: Int = -1
@@ -276,6 +289,13 @@ object AudioEngine {
         }
     }
 
+    fun setLimiterEnabled(on: Boolean) {
+        post {
+            prefsRef.limiterEnabled = on
+            if (prefsRef.masterOn) applyNow() else publish()
+        }
+    }
+
     // ------------------------------------------------------ effect engine
 
     private fun probeEqualizer() {
@@ -312,10 +332,17 @@ object AudioEngine {
         try { bassBoost?.release() } catch (_: Throwable) {}
         try { reverb?.release() } catch (_: Throwable) {}
         try { equalizer?.release() } catch (_: Throwable) {}
+        try { limiterDp?.release() } catch (_: Throwable) {}
         virtualizer = null
         bassBoost = null
         reverb = null
         equalizer = null
+        limiterDp = null
+    }
+
+    private fun releaseLimiter() {
+        try { limiterDp?.release() } catch (_: Throwable) {}
+        limiterDp = null
     }
 
     private fun applyNow() {
@@ -358,18 +385,20 @@ object AudioEngine {
 
         val fx = ArrayList<EffectState>()
 
-        // 1) Virtualizer (공간감)
+        // 1) Virtualizer (공간감) — 슬라이더 최대치라도 안전 상한(VIRTUALIZER_CAP)까지만 적용
         val vVal = prefsRef.virtualizer.coerceIn(0, 1000)
+        val vApplied = minOf(vVal, VIRTUALIZER_CAP)
         try {
             val v: Virtualizer = virtualizer ?: Virtualizer(0, target).also { virtualizer = it }
-            if (vVal <= 0) {
+            if (vApplied <= 0) {
                 v.setEnabled(false)
                 fx.add(EffectState("공간감(Virtualizer)", true, "꺼짐 · ${safeName(v)}"))
             } else {
                 v.setEnabled(true)
-                v.setStrength(vVal.toShort())
+                v.setStrength(vApplied.toShort())
                 val applied = v.getRoundedStrength().toInt()
-                fx.add(EffectState("공간감(Virtualizer)", true, "설정 ${pct(vVal)} → 적용 ${pct(applied)} · ${safeName(v)}"))
+                val capNote = if (vVal > VIRTUALIZER_CAP) " (안전 상한 ${pct(VIRTUALIZER_CAP)} 적용)" else ""
+                fx.add(EffectState("공간감(Virtualizer)", true, "설정 ${pct(vVal)} → 적용 ${pct(applied)}$capNote · ${safeName(v)}"))
             }
         } catch (t: Throwable) {
             try { virtualizer?.release() } catch (_: Throwable) {}
@@ -377,18 +406,20 @@ object AudioEngine {
             fx.add(EffectState("공간감(Virtualizer)", false, errText(t)))
         }
 
-        // 2) BassBoost (저음)
+        // 2) BassBoost (저음) — 슬라이더 최대치라도 안전 상한(BASS_CAP)까지만 적용
         val bVal = prefsRef.bassBoost.coerceIn(0, 1000)
+        val bApplied = minOf(bVal, BASS_CAP)
         try {
             val b: BassBoost = bassBoost ?: BassBoost(0, target).also { bassBoost = it }
-            if (bVal <= 0) {
+            if (bApplied <= 0) {
                 b.setEnabled(false)
                 fx.add(EffectState("저음(BassBoost)", true, "꺼짐 · ${safeName(b)}"))
             } else {
                 b.setEnabled(true)
-                b.setStrength(bVal.toShort())
+                b.setStrength(bApplied.toShort())
                 val applied = b.getRoundedStrength().toInt()
-                fx.add(EffectState("저음(BassBoost)", true, "설정 ${pct(bVal)} → 적용 ${pct(applied)} · ${safeName(b)}"))
+                val capNote = if (bVal > BASS_CAP) " (안전 상한 ${pct(BASS_CAP)} 적용)" else ""
+                fx.add(EffectState("저음(BassBoost)", true, "설정 ${pct(bVal)} → 적용 ${pct(applied)}$capNote · ${safeName(b)}"))
             }
         } catch (t: Throwable) {
             try { bassBoost?.release() } catch (_: Throwable) {}
@@ -453,6 +484,31 @@ object AudioEngine {
             fx.add(EffectState("이퀄라이저(Equalizer)", false, errText(t)))
         }
 
+        // 5) 클리핑 방지 리미터 (Android 9 / API 28+ DynamicsProcessing, 선택적 안전장치)
+        if (!prefsRef.limiterEnabled) {
+            releaseLimiter()
+            fx.add(EffectState("클리핑 방지 리미터", true, "꺼짐 (사용자 설정)"))
+        } else if (Build.VERSION.SDK_INT < 28) {
+            releaseLimiter()
+            fx.add(EffectState("클리핑 방지 리미터", false, "Android 9(API 28) 미만이라 건너뜀 — 리미터 없이 동작"))
+        } else {
+            try {
+                val dp: DynamicsProcessing = limiterDp ?: createLimiter(target).also { limiterDp = it }
+                dp.setEnabled(true)
+                fx.add(
+                    EffectState(
+                        "클리핑 방지 리미터",
+                        true,
+                        "DynamicsProcessing · 문턱 ${LIMITER_THRESHOLD_DB}dB · 비율 ${LIMITER_RATIO.toInt()}:1 · ${safeName(dp)}"
+                    )
+                )
+            } catch (t: Throwable) {
+                try { limiterDp?.release() } catch (_: Throwable) {}
+                limiterDp = null
+                fx.add(EffectState("클리핑 방지 리미터", false, "미지원/오류 → 리미터 없이 우회: ${errText(t)}"))
+            }
+        }
+
         effectStates = fx
 
         val okCount = fx.count { it.ok }
@@ -469,6 +525,36 @@ object AudioEngine {
             else -> "차량 외부 DSP 설정은 변경하지 않습니다. 소리가 울리거나 찌그러지면 프리셋을 'DSP 호환'으로 낮추세요."
         }
         publish()
+    }
+
+    /**
+     * API 28+ DynamicsProcessing을 세션에 붙이고 모든 채널의 리미터를 켠다.
+     * - 문턱 -1.8dB, 비율 20:1, 빠른 어택(1ms)·짧은 릴리즈(60ms), 후처리 게인 0dB(보수적).
+     * - 기기 펌웨어가 지원하지 않으면 예외를 던지고, 호출부에서 catch해 크래시 없이 우회한다.
+     */
+    @android.annotation.TargetApi(Build.VERSION_CODES.P)
+    private fun createLimiter(session: Int): DynamicsProcessing {
+        val dp = DynamicsProcessing(0, session)
+        val cfg = dp.getConfig() ?: throw IllegalStateException("DynamicsProcessing config 없음")
+        val channelCount = cfg.getChannelCount()
+        if (channelCount <= 0) throw IllegalStateException("DynamicsProcessing 채널 수 0")
+        for (i in 0 until channelCount) {
+            val ch = cfg.getChannelByChannelIndex(i) ?: continue
+            val lim = DynamicsProcessing.Limiter(
+                true,
+                true,
+                -1,
+                LIMITER_ATTACK_MS,
+                LIMITER_RELEASE_MS,
+                LIMITER_RATIO,
+                LIMITER_THRESHOLD_DB,
+                0.0f
+            )
+            ch.setLimiter(lim)
+            cfg.setChannelTo(i, ch)
+        }
+        dp.setConfig(cfg)
+        return dp
     }
 
     // ------------------------------------------------------------- state
@@ -505,6 +591,7 @@ object AudioEngine {
             virtualizer = prefsRef.virtualizer,
             bassBoost = prefsRef.bassBoost,
             reverb = prefsRef.reverb.toShort(),
+            limiterEnabled = prefsRef.limiterEnabled,
             globalMode = prefsRef.globalMode,
             sessionId = sessionId,
             sessionPackage = sessionPackage,

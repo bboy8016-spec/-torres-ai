@@ -59,73 +59,73 @@ object Presets {
         Preset(
             id = INDEX_DSP,
             name = "DSP 호환 (미세 공간감)",
-            summary = "차량 DSP 장착 상태에서도 울림·클리핑이 적은 기본 프리셋. 약한 공간감 + 아주 낮은 저음 보강 + 리버브 없음 + 헤드룸을 남긴 부드러운 EQ.",
+            summary = "차량 DSP 장착 상태에서도 울림·클리핑이 적은 기본 프리셋. 약한 공간감 + 아주 낮은 저음 보강 + 리버브 없음 + 저역을 살짝 덜어 헤드룸을 남긴 EQ(최대 부스트 +0.8dB).",
             virtualizer = 220,
             bassBoost = 70,
             reverb = PresetReverb.PRESET_NONE,
             eqPoints = listOf(
-                pt(60f, -1.5f),
-                pt(120f, -1.0f),
-                pt(300f, -0.5f),
+                pt(60f, -2.0f),
+                pt(120f, -1.5f),
+                pt(300f, -0.8f),
                 pt(700f, 0.0f),
-                pt(1500f, 0.5f),
-                pt(3500f, 1.0f),
-                pt(7000f, 0.8f),
-                pt(12000f, 0.5f)
+                pt(1500f, 0.4f),
+                pt(3500f, 0.8f),
+                pt(7000f, 0.6f),
+                pt(12000f, 0.3f)
             )
         ),
         Preset(
             id = INDEX_CONCERT,
             name = "공간감 콘서트",
-            summary = "넓은 가상 서라운드 + 미디엄 홀 리버브로 공연장 같은 입체감. 차량 외부 DSP가 없는 구성에서 잘 어울립니다.",
+            summary = "넓은 가상 서라운드 + 미디엄 홀 리버브로 공연장 같은 입체감. 저역을 덜고 고역 부스트를 1.2dB 이내로 제한해 찢어짐을 줄였습니다.",
             virtualizer = 780,
             bassBoost = 180,
             reverb = PresetReverb.PRESET_MEDIUMHALL,
             eqPoints = listOf(
-                pt(60f, 0.0f),
-                pt(150f, -0.5f),
-                pt(400f, -0.5f),
-                pt(900f, 0.0f),
-                pt(2000f, 0.8f),
-                pt(4500f, 1.5f),
-                pt(9000f, 1.5f),
-                pt(14000f, 1.0f)
+                pt(60f, -1.0f),
+                pt(150f, -1.0f),
+                pt(400f, -0.8f),
+                pt(900f, -0.2f),
+                pt(2000f, 0.5f),
+                pt(4500f, 1.2f),
+                pt(9000f, 1.2f),
+                pt(14000f, 0.8f)
             )
         ),
         Preset(
             id = INDEX_BASS,
             name = "묵직한 저음",
-            summary = "강한 저음 보강 + 저역대 강조 EQ. 저음 보강만으로 부족한 타격감을 채웁니다.",
+            summary = "강한 저음 보강 + 저역대 강조 EQ. 저역 부스트를 1.5dB로 제한하고 중저역을 덜어 헤드룸을 남깁니다.",
             virtualizer = 140,
             bassBoost = 720,
             reverb = PresetReverb.PRESET_NONE,
             eqPoints = listOf(
-                pt(60f, 3.0f),
-                pt(110f, 2.5f),
-                pt(200f, 1.0f),
-                pt(450f, -0.5f),
-                pt(1000f, 0.0f),
+                pt(60f, 1.5f),
+                pt(110f, 1.5f),
+                pt(200f, 0.5f),
+                pt(450f, -0.8f),
+                pt(1000f, -0.3f),
                 pt(2500f, 0.0f),
-                pt(6000f, 0.5f),
+                pt(6000f, 0.3f),
                 pt(12000f, 0.0f)
             )
         ),
         Preset(
             id = INDEX_VOCAL,
             name = "보컬 또렷",
-            summary = "중고음·보컬 대역 강조 + 리버브 없음 + 약한 공간감. 말소리·가사가 또렷하게 들립니다.",
+            summary = "중고음·보컬 대역 강조 + 리버브 없음 + 약한 공간감. 저역을 덜어내고 보컬 부스트를 2.0dB 이내로 제한했습니다.",
             virtualizer = 160,
             bassBoost = 120,
             reverb = PresetReverb.PRESET_NONE,
             eqPoints = listOf(
                 pt(60f, -1.5f),
                 pt(160f, -1.5f),
-                pt(400f, -0.5f),
-                pt(900f, 0.5f),
-                pt(2000f, 2.0f),
-                pt(3800f, 2.5f),
-                pt(7500f, 1.5f),
-                pt(13000f, 0.5f)
+                pt(400f, -1.0f),
+                pt(900f, 0.0f),
+                pt(2000f, 1.5f),
+                pt(3800f, 2.0f),
+                pt(7500f, 1.0f),
+                pt(13000f, 0.3f)
             )
         )
     )
