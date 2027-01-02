@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "mstick4-torres-voice-ai"
+rootProject.name = "torres-space-sound"
 include(":app")
